@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Manos de mi Tierra, por mi Tierra. – Turismo Sostenible y Economía Local (ODS 8.9)</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.css" />
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap');
+        
+        :root {
+            --verde-bosque: #2d5016;
+            --verde-hoja: #4a7c3f;
+            --verde-musgo: #6b9362;
+            --verde-agua: #8fbc8f;
+            --verde-lima: #a8d5ba;
+            --texto: #2c3e50;
+            --blanco: #fefefe;
+            --rojo-alerta: #ff6b6b;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: #f0f7f0;
+            color: var(--texto);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Header */
+        header {
+            background: linear-gradient(135deg, var(--verde-bosque), var(--verde-hoja));
+            color: white;
+            padding: 15px 25px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            z-index: 1000;
+        }
+
+        /* Nav */
+        nav {
+            background: white;
+            display: flex;
+            gap: 10px;
+            padding: 10px 20px;
+            overflow-x: auto;
+            border-bottom: 2px solid var(--verde-lima);
+            z-index: 1000;
+        }
+
+        nav button {
+            background: #f1f8f4;
+            border: 1px solid var(--verde-lima);
+            padding: 8px 15px;
+            border-radius: 20px;
+            cursor: pointer;
+            white-space: nowrap;
+            font-weight: 600;
+            color: var(--verde-hoja);
+            transition: 0.3s;
+        }
+
+        nav button:hover, nav button.active {
+            background: var(--verde-hoja);
+            color: white;
+        }
+
+        /* Layout */
+        main {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        #map { flex: 2; z-index: 1; }
+
+        #panel {
+            flex: 1;
+            background: white;
+            overflow-y: auto;
+            padding: 20px;
+            box-shadow: -4px 0 15px rgba(0,0,0,0.05);
+        }
+
+        /* Cards dinámicas */
+        .card {
+            background: #fff;
+            border: 1px solid #eee;
+            border-left: 5px solid var(--verde-hoja);
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            animation: fadeIn 0.5s ease;
+        }
+
+        .card.denuncia { border-left-color: var(--rojo-alerta); }
+        .card.empleo { border-left-color: #3498db; }
+
+        .tag {
+            font-size: 10px;
+            background: var(--verde-lima);
+            padding: 2px 8px;
+            border-radius: 10px;
+            margin-right: 5px;
+        }
+
+        /* Formulario */
+        .form-group { margin-bottom: 15px; }
+        label { display: block; font-weight: 600; margin-bottom: 5px; color: var(--verde-bosque); }
+        input, select, textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-family: inherit;
+        }
+
+        .btn-main {
+            background: var(--verde-bosque);
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 8px;
+            width: 100%;
+            cursor: pointer;
+            font-weight: 700;
+        }
+
+        /* Estilos específicos para el Foro */
+        #chat-box {
+            height: 300px;
+            overflow-y: auto;
+            border: 1px solid #eee;
+            padding: 10px;
+            background: #f9f9f9;
+            margin-bottom: 10px;
+            border-radius: 8px;
+        }
+        .mensaje {
+            background: white;
+            padding: 8px;
+            margin-bottom: 8px;
+            border-radius: 5px;
+            border-left: 3px solid var(--verde-hoja);
+            font-size: 0.9em;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        @media (max-width: 768px) {
+            main { flex-direction: column; }
+            #map { flex: none; height: 35vh; }
+            #panel { flex: 1; }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1><i class="fas fa-seedling"></i> Manos de mi Tierra, por mi Tierra.</h1>
+</header>
+
+<nav id="mainNav">
+    <button onclick="filtrar('reseñas')" class="active">Reseñas</button>
+    <button onclick="filtrar('foro')">Foro</button>
+    <button onclick="filtrar('denuncias')">Denuncias</button>
+    <button onclick="filtrar('empleo')">Empleo Local</button>
+    <button onclick="filtrar('ruta')">Cómo llegar</button>
+    <button onclick="filtrar('productos')">Productos</button>
+    <button onclick="filtrar('contacto')">Contactarnos</button>
+    <button onclick="filtrar('publicar')" style="background: var(--verde-bosque); color: white;">+ Publicar</button>
+</nav>
+
+<main>
+    <div id="map"></div>
+    
+    <div id="panel">
+        <div id="content-list"></div>
+
+        <div id="section-foro" style="display:none;">
+            <h2>Foro Comunitario</h2>
+            <div id="chat-box"></div>
+            <div class="form-group">
+                <input type="text" id="chat-user" placeholder="Tu nombre">
+                <textarea id="chat-msg" rows="2" placeholder="Escribe un mensaje..." style="margin-top:5px;"></textarea>
+                <button class="btn-main" onclick="enviarMensaje()" style="margin-top:5px;">Enviar al Foro</button>
+            </div>
+        </div>
+
+        <div id="section-ruta" style="display:none;">
+            <h2>Cómo llegar (Navegador)</h2>
+            <p>1. Activa tu ubicación.<br>2. Selecciona un destino en el mapa o en la lista de reseñas.</p>
+            <button class="btn-main" onclick="obtenerUbicacion()" style="margin: 10px 0;">
+                <i class="fas fa-location-arrow"></i> Activar mi GPS
+            </button>
+            <div id="ruta-instrucciones" style="font-size: 0.85em; color: #555;"></div>
+        </div>
+
+        <div id="section-contacto" style="display:none;">
+            <h2>Contactarnos</h2>
+            <p>Envía un mensaje a: <b>eljardinderesiduos2025@gmail.com</b></p>
+            <form action="https://formspree.io/f/mvzgezbv" method="POST">
+                <div class="form-group">
+                    <label>Nombre</label>
+                    <input type="text" name="nombre" placeholder="Escribe tu nombre" required>
+                </div>
+                <div class="form-group">
+                    <label>Correo Electrónico</label>
+                    <input type="email" name="_replyto" placeholder="tu@correo.com" required>
+                </div>
+                <div class="form-group">
+                    <label>Mensaje</label>
+                    <textarea name="mensaje" rows="4" placeholder="¿En qué podemos ayudarte?" required></textarea>
+                </div>
+                <button type="submit" class="btn-main">Enviar Mensaje</button>
+            </form>
+        </div>
+
+        <div id="form-publicar" style="display:none;">
+            <h2>Publicar Nueva Información</h2>
+            <p style="font-size: 0.8em; margin-bottom: 15px;">Haz clic en el mapa para marcar la ubicación exacta primero.</p>
+            <div class="form-group">
+                <label>Categoría</label>
+                <select id="pub-tipo">
+                    <option value="reseñas">Reseña Turística o Sitio turistico</option>
+                    <option value="denuncias">Denuncia Ambiental</option>
+                    <option value="empleo">Oferta de Empleos</option>
+                    <option value="productos">Productos Locales o artesanales</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Título del Lugar</label>
+                <input type="text" id="pub-titulo" placeholder="Ej: Artesanías 'El Sol'">
+            </div>
+            <div class="form-group">
+                <label>Descripción</label>
+                <textarea id="pub-desc" rows="3"></textarea>
+            </div>
+            <div class="form-group">
+                <label>Coordenadas</label>
+                <input type="text" id="pub-coords" readonly placeholder="Haz clic en el mapa">
+            </div>
+            <button class="btn-main" onclick="guardarPublicacion()">Publicar en el Mapa</button>
+            <button onclick="filtrar('reseñas')" style="background:none; border:none; color:grey; cursor:pointer; margin-top:10px; width:100%">Cancelar</button>
+        </div>
+    </div>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
+
+<script>
+    // 1. Configuración Inicial
+    const map = L.map('map').setView([19.4326, -99.1332], 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+    let datos = JSON.parse(localStorage.getItem('mapa_datos')) || [
+        { id: 1, tipo: 'reseñas', titulo: 'Ruta Chinampera', desc: 'Turismo ecológico real.', lat: 19.26, lng: -99.10, icon: 'star', color: '#ffd700' },
+        { id: 2, tipo: 'denuncias', titulo: 'Basurero Clandestino', desc: 'Reporte de plásticos en canal.', lat: 19.28, lng: -99.12, icon: 'exclamation-triangle', color: '#ff6b6b' }
+    ];
+
+    let marcadores = L.layerGroup().addTo(map);
+    let tempMarker = null;
+    let userMarker = null;
+    let controlRuta = null;
+
+    // 2. Navegación
+    function filtrar(categoria) {
+        document.querySelectorAll('nav button').forEach(btn => btn.classList.remove('active'));
+        if(event && event.target.tagName === 'BUTTON') event.target.classList.add('active');
+
+        const ids = ['content-list', 'form-publicar', 'section-foro', 'section-ruta', 'section-contacto'];
+        ids.forEach(id => document.getElementById(id).style.display = 'none');
+
+        if (categoria === 'publicar') {
+            document.getElementById('form-publicar').style.display = 'block';
+        } else if (categoria === 'foro') {
+            document.getElementById('section-foro').style.display = 'block';
+            cargarForo();
+        } else if (categoria === 'ruta') {
+            document.getElementById('section-ruta').style.display = 'block';
+        } else if (categoria === 'contacto') {
+            document.getElementById('section-contacto').style.display = 'block';
+        } else {
+            const listado = document.getElementById('content-list');
+            listado.style.display = 'block';
+            listado.innerHTML = `<h2>${categoria.toUpperCase()}</h2>`;
+            renderizarPuntos(categoria);
+        }
+    }
+
+    function renderizarPuntos(categoria) {
+        marcadores.clearLayers();
+        const filtrados = datos.filter(item => item.tipo === categoria);
+        const listado = document.getElementById('content-list');
+        
+        filtrados.forEach(item => {
+            const card = document.createElement('div');
+            card.className = `card ${item.tipo}`;
+            card.innerHTML = `
+                <strong><i class="fas fa-${item.icon}"></i> ${item.titulo}</strong>
+                <p>${item.desc}</p>
+                <button onclick="irAPunto(${item.lat}, ${item.lng})" style="border:none; background:none; color:var(--verde-hoja); cursor:pointer; font-weight:bold; margin-right:10px;">VER</button>
+                <button onclick="trazarRutaReal(${item.lat}, ${item.lng})" style="border:none; background:none; color:blue; cursor:pointer; font-weight:bold;">CÓMO LLEGAR</button>
+            `;
+            listado.appendChild(card);
+
+            L.marker([item.lat, item.lng], {
+                icon: L.divIcon({ html: `<i class="fas fa-${item.icon}" style="color:${item.color}; font-size:20px;"></i>`, className: 'dummy'})
+            }).bindPopup(`<b>${item.titulo}</b><br><button onclick="trazarRutaReal(${item.lat}, ${item.lng})">Ir aquí</button>`).addTo(marcadores);
+        });
+    }
+
+    // 3. Foro Funcional (LocalStorage)
+    function enviarMensaje() {
+        const user = document.getElementById('chat-user').value || "Anónimo";
+        const msg = document.getElementById('chat-msg').value;
+        if (!msg) return;
+
+        let mensajes = JSON.parse(localStorage.getItem('foro_msgs')) || [];
+        mensajes.push({ user, msg, date: new Date().toLocaleTimeString() });
+        localStorage.setItem('foro_msgs', JSON.stringify(mensajes));
+
+        document.getElementById('chat-msg').value = "";
+        cargarForo();
+    }
+
+    function cargarForo() {
+        const chatBox = document.getElementById('chat-box');
+        let mensajes = JSON.parse(localStorage.getItem('foro_msgs')) || [
+            {user: 'Admin', msg: '¡Bienvenidos!', date: ''}
+        ];
+        chatBox.innerHTML = mensajes.map(m => `
+            <div class="mensaje"><strong>${m.user}:</strong> ${m.msg} <br><small style="color:gray">${m.date}</small></div>
+        `).join('');
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    // 4. Navegador de Rutas Reales
+    function obtenerUbicacion() {
+        if (!navigator.geolocation) return alert("GPS no soportado");
+        navigator.geolocation.getCurrentPosition(pos => {
+            const lat = pos.coords.latitude;
+            const lng = pos.coords.longitude;
+            if (userMarker) map.removeLayer(userMarker);
+            userMarker = L.marker([lat, lng], {
+                icon: L.divIcon({ html: '<i class="fas fa-street-view" style="color:blue; font-size:25px;"></i>', className:'dummy'})
+            }).addTo(map).bindPopup("Tu ubicación").openPopup();
+            map.flyTo([lat, lng], 14);
+            alert("Ubicación fijada. Selecciona 'CÓMO LLEGAR' en cualquier lugar.");
+        });
+    }
+
+    function trazarRutaReal(destLat, destLng) {
+        if (!userMarker) {
+            alert("Primero activa tu GPS en la sección 'Cómo llegar'");
+            filtrar('ruta');
+            return;
+        }
+        if (controlRuta) map.removeControl(controlRuta);
+
+        controlRuta = L.Routing.control({
+            waypoints: [
+                L.latLng(userMarker.getLatLng().lat, userMarker.getLatLng().lng),
+                L.latLng(destLat, destLng)
+            ],
+            language: 'es',
+            lineOptions: { styles: [{ color: '#3498db', weight: 6 }] },
+            createMarker: function() { return null; } // Evita duplicar iconos
+        }).addTo(map);
+        
+        map.closePopup();
+    }
+
+    // 5. Publicar y Mapa
+    map.on('click', function(e) {
+        if (document.getElementById('form-publicar').style.display === 'block') {
+            if (tempMarker) map.removeLayer(tempMarker);
+            tempMarker = L.marker(e.latlng).addTo(map);
+            document.getElementById('pub-coords').value = `${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)}`;
+        }
+    });
+
+    function guardarPublicacion() {
+        const titulo = document.getElementById('pub-titulo').value;
+        const coords = document.getElementById('pub-coords').value;
+        const tipo = document.getElementById('pub-tipo').value;
+        if (!titulo || !coords) return alert("Datos incompletos.");
+
+        const [lat, lng] = coords.split(',').map(Number);
+        datos.push({ id: Date.now(), tipo, titulo, desc: document.getElementById('pub-desc').value, lat, lng, icon: 'map-marker-alt', color: '#2d5016' });
+        localStorage.setItem('mapa_datos', JSON.stringify(datos));
+        
+        alert("¡Guardado!");
+        if (tempMarker) map.removeLayer(tempMarker);
+        filtrar(tipo);
+    }
+
+    function irAPunto(lat, lng) { map.flyTo([lat, lng], 15); }
+
+    // Carga inicial
+    filtrar('reseñas');
+</script>
+</body>
+</html>
